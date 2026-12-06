@@ -21,7 +21,7 @@ MAX_HISTORY = 10
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
-app.secret_key = os.environ["FLASK_SECRET_KEY"]
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(24).hex()
 
 conversations: dict[str, list[dict]] = {}
 
@@ -78,4 +78,5 @@ def reset():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    port = int(os.environ.get("PORT", 8000))
+    app.run(host="0.0.0.0", port=port, debug=False)
