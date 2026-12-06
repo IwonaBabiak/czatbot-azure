@@ -76,6 +76,35 @@ def reset():
     conversations.pop(session.pop("conversation_id", None), None)
     return jsonify(ok=True)
 
+@app.route("/health")
+def health():
+    provider = os.getenv("LLM_PROVIDER", "azure").strip().lower()
+
+    common_vars = [
+        "SPEECH_KEY",
+        "SPEECH_ENDPOINT",
+        "FLASK_SECRET_KEY",
+    ]
+    if provider == "azure":
+        required_vars = common_vars + [
+            "AZURE_OPENAI_API_KEY",
+            "AZURE_OPENAI_ENDPOINT",
+            "AZURE_OPENAI_DEPLOYMENT",
+            "AZURE_OPENAI_API_VERSION",
+        ]
+    elif provider == "gemini":
+        required_vars = common_vars + [
+            "GEMINI_API_KEY",
+            "GEMINI_MODEL",
+        ]
+    else:
+        required_vars = common_vars
+
+    status = {var: bool(os.getenv(var)) for var in required_vars}
+    status["LLM_PROVIDER"] = provider
+
+    all_ok = (provider in ("azure", "gemini")) and all(status[v] for v in required_vars)
+    return status, (200 if all_ok else 503)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
