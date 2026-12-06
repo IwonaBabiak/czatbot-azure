@@ -4,3 +4,4 @@ python-dotenv
 openai
 google-genai
 azure-cognitiveservices-speech
+azure-cosmos==4.17.1

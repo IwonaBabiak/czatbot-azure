@@ -40,6 +40,7 @@
 
         const recorder = new WavRecorder();
         let stream = null;
+        let currentAudio = null;
 
         function show(role, text) {
             const p = document.createElement("p");
@@ -51,6 +52,27 @@
         function setStatus(text, isError = false) {
             statusText.textContent = text;
             statusText.className = isError ? "error" : "";
+        }
+
+        function playBase64Wav(base64Audio) {
+            if (!base64Audio) return Promise.resolve();
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio = null;
+            }
+            return new Promise((resolve) => {
+                const audio = new Audio("data:audio/wav;base64," + base64Audio);
+                currentAudio = audio;
+                audio.onended = () => {
+                    if (currentAudio === audio) currentAudio = null;
+                    resolve();
+                };
+                audio.onerror = () => {
+                    if (currentAudio === audio) currentAudio = null;
+                    resolve();
+                };
+                audio.play().catch(() => resolve());
+            });
         }
 
         recordButton.onclick = async () => {
@@ -83,9 +105,22 @@
 
                 show("user", data.question);
                 show("assistant", data.answer);
-                setStatus("Gotowe. Kliknij „Mów”, żeby zadać kolejne pytanie.");
+
+                const ttsInfo = data.timings && data.timings.tts !== undefined
+                    ? `, synteza mowy ${data.timings.tts} ms`
+                    : "";
                 timingsText.textContent =
-                    `Czas: rozpoznawanie mowy ${data.timings.stt} ms, model ${data.timings.llm} ms`;
+                    `Czas: rozpoznawanie mowy ${data.timings.stt} ms, model ${data.timings.llm} ms${ttsInfo}`;
+
+                if (data.error) {
+                    setStatus(data.error, true);
+                } else if (data.audio) {
+                    setStatus("Odtwarzam odpowiedź...");
+                    await playBase64Wav(data.audio);
+                    setStatus("Gotowe. Kliknij „Mów”, żeby zadać kolejne pytanie.");
+                } else {
+                    setStatus("Gotowe. Kliknij „Mów”, żeby zadać kolejne pytanie.");
+                }
             } catch (err) {
                 setStatus("Błąd: " + err.message, true);
             }
@@ -93,6 +128,10 @@
         };
 
         document.getElementById("resetButton").onclick = async () => {
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio = null;
+            }
             await fetch("/api/reset", { method: "POST" });
             chat.innerHTML = "";
             timingsText.textContent = "";
